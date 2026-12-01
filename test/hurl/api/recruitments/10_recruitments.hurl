@@ -1,7 +1,39 @@
 # test/hurl/api/recruitments/10_recruitments.hurl
-#
-# PR: PENDING — phase 2 deliverable on explicit request (no numbers in
-#   this file by standing rule M7; findings catalogue only).
+
+# ---------------------------------------------------------------- MODULE-ENABLED GAUGE (fail fast, readable)
+# Modeled on the holiday-module gauge (OBSERVED 2026-12-01 in that
+#   suite: with the module switched off the whole list 403'd bare —
+#   51 misleading 403s, no explanation; that gauge fails FIRST with
+#   a clear assertion instead). The recruitment symptom mirrors the
+#   holiday shape: with the Recruitment module disabled the right
+#   recruitment/recruitmentjobposition/read cannot be granted, so
+#   every hasRight() gate returns false — ALL FOUR GET routes answer
+#   bare 403s (here up to 92 of them), no explanation. The empty-
+#   fixture symptom is SEPARATE and subtler: with the module enabled
+#   but no job positions on the instance, the first list request
+#   answers 200 with an EMPTY array and the jsonpath capture fails
+#   as "query didn't return any result" — two different causes, one
+#   terse error message. This gauge separates the two: GET
+#   setup/modules lists the module folders present on the running
+#   instance as a flat map "<module>": "<module>". With the
+#   Recruitment module DISABLED the key "recruitment" is ABSENT from
+#   the map (the holiday gauge's negative-control pattern, OBSERVED
+#   2026-12-01: .holiday -> null when the module is disabled). With
+#   the module ENABLED the key is EXPECTED to appear — this gauge
+#   then passes and a STILL-empty list means MISSING FIXTURE, not a
+#   disabled module.
+# PIN HISTORY: (i) modeled on the holiday negative control
+#   (OBSERVED 2026-12-01: key absent when module disabled); (ii) the
+#   recruitment flip (enabled -> key present) to be OBSERVED at the
+#   next run before this gauge is upgraded from MODELED to OBSERVED
+#   (the module was enabled and the suite green on the 2026-11-28
+#   bfd0813e run, so key PRESENCE is the strong expectation).
+# Change this assert deliberately, never accidentally.
+GET http://{{hostnport}}/api/index.php/setup/modules
+HTTP 200
+[Asserts]
+jsonpath "$.recruitment" == "recruitment"
+
 #
 # PLACEMENT NOTE: FLAT FILE in the workdir per contributor instruction
 #   (convention since the multicurrencies episode): only ONE file is
