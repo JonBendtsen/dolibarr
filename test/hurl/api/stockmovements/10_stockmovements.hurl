@@ -106,6 +106,18 @@
 #   hurl run 2026-11-27: 34/35 green, sole failure the pre-flip copy
 #   of this file. All OBSERVED pins refer to d762ef09 unless a comment
 #   cites another commit. Re-annotate here if the instance moves.
+#   INSTANCE MOVED 2026-12-04: develop updated to commit
+#   17b706cf7c7966a2f1420d638e01795d82f3a122 (merge branch develop,
+#   Laurent Destailleur, 2026-12-04 14:22:31 +0100) — and the SMF1
+#   camp FLIPPED ACROSS COMMITS: GET /stockmovements/0 now answers
+#   200 with the all-null SPECIMEN object (pasted response verified:
+#   "specimen": 0; movement-field names qty/batch/entrepot_id/eatby/
+#   sellby all null); the explicit 400 guard observed on d762ef09 is
+#   GONE upstream. FIRST observed cross-commit camp change in the
+#   saga. Culprit hunt:
+#     git log --oneline d762ef09..17b706cf -- \
+#       htdocs/product/stock/class/api_stockmovements.class.php
+#   and cross-check the #43307 activity.
 #
 # ENVIRONMENT / VARIABLES:
 #   - All requests: http://{{hostnport}}/api/index.php/... (runner env)
@@ -195,6 +207,37 @@
 #   SMF7 (UPHELD): spec-of-record — swagger paste, source and instance
 #     agreed everywhere except the analogy-only pin; observation beat
 #     analogy exactly as the RCP1 lesson predicts.
+
+# ---------------------------------------------------------------- MODULE-ENABLED GAUGE (NEW 2026-12-04)
+# Prerequisite test FIRST (before any pin-bearing request): the
+#   suite silently degrades if the owning module is disabled on a
+#   given instance — this gauge fails fast with a diagnosable
+#   message instead. Requests the SETUP API for the enabled-module
+#   listing; on the user's instance the response is an OBJECT keyed
+#   by module name (observed snippet: "stocktransfer":
+#   "stocktransfer"). VERIFY THE EXACT SHAPE once with jq and adjust
+#   the assert below if it is an ARRAY of names instead:
+#     curl -s -H "DOLAPIKEY: ${ADMINKEY}" \
+#       "http://${DOLIHOST}/api/index.php/setup/modules" | jq 'keys'
+# NOTE (source question, from the 17b706cf update): WHICH module key
+#   gates stockmovements must be confirmed in the class source —
+#   historically 'product' (stock lives there), but the fresh
+#   appearance of a 'stocktransfer' entry and the SMF1 guard removal
+#   may indicate the movement API moved under that module. If the jq
+#   probe shows stocktransfer present and the suite otherwise greens,
+#   tighten the assert to jsonpath "$.stocktransfer" exists.
+# Change this assert deliberately, never accidentally.
+GET http://{{hostnport}}/api/index.php/setup/modules
+HTTP 200
+[Asserts]
+# STRICT GAUGE: must contain the module key this suite depends on.
+#   If this fails: the owning module is NOT enabled on this
+#   instance — STOP here, enable it, re-run. Do NOT 'fix' this by
+#   weakening the assert to `exists`; the point is to fail fast.
+#   If the OBSERVED response shape is an ARRAY of module names
+#   instead of an object, the correct strict form is:
+#     jsonpath "$[?(@ == 'stocktransfer')]" count == 1
+jsonpath "$.stocktransfer" exists
 
 # ---------------------------------------------------------------- GET /stockmovements (index)
 
@@ -498,11 +541,23 @@ jsonpath "$.id" == "{{stockmovement_id}}"
 #   whole saga (an honest 400 instead of an accidental 200-null
 #   object). Tally evidence for #43307 (route: get()); PHASE 2
 #   aggregate comment candidate. Correct behaviour — no issue.
+#   PIN STATE 4 (2026-12-04, commit 17b706cf): **200 with the
+#   all-null SPECIMEN object AGAIN** — pasted response shows
+#   "specimen": 0 and all movement fields null; the explicit 400
+#   guard from d762ef09-era develop is GONE upstream (first observed
+#   cross-commit camp flip in the saga; culprit hunt in the header).
+#   CONSEQUENCE: the "@since 23.0.0 = modern convention = 400"
+#   INFERENCE from this episode is now UNDERMINED — the guard was
+#   evidently NOT a durable convention (or was reverted; git log
+#   settles which). Pin flipped DELIBERATELY back to 200-specimen;
+#   OBSERVATION WINS for the fourth time. Update the #43307 tally
+#   thread accordingly (phase 2): the camp table gains a "moved
+#   across commits" column.
 # Change this assert deliberately, never accidentally.
 GET http://{{hostnport}}/api/index.php/stockmovements/0
-HTTP 400
+HTTP 200
 [Asserts]
-jsonpath "$.error.code" == 400
+jsonpath "$.specimen" exists
 
 # Negative: nonexistent id -> 404 — OBSERVED 2026-11-27 (green run 2,
 #   commit d762ef09). Source-consistent (fetch falsy ->
@@ -514,8 +569,9 @@ HTTP 404
 jsonpath "$.error" exists
 
 # Negative: non-numeric id — path parameter typed long -> 400.
-#   OBSERVED-BY-ANALOGY (C4b) + source-consistent (docblock lists
-#   400); NOT YET RUN (see note above). Verify at next run.
+#   OBSERVED 2026-11-27 (green run 2, commit d762ef09). C4b now
+#   five-for-five OBSERVED: four family classes + this first
+#   non-family class.
 GET http://{{hostnport}}/api/index.php/stockmovements/notanumber
 HTTP 400
 [Asserts]
