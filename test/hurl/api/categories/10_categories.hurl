@@ -363,20 +363,20 @@ HTTP 404
 [Asserts]
 jsonpath "$.error" exists
 
-# id=0 — FORMER FINDING 1, NOW FIXED UPSTREAM. OBSERVED 2026-11-23 as HTTP
-# 500 ({"No category to search for", "Error when fetching category"}) on
-# BOTH /categories/0 and /categories/0/objects; reported as
-# Dolibarr/dolibarr#43307. OBSERVED 2026-12-03 on updated develop (post
-# merge a73b58c29706, #43539 merged into develop around then): answers 404
-# — the fix landed. Pin updated to 404; the /categories/0/objects pin below
-# expects the same change. Cross-module id=0 tally: categories moves from
-# the 500 camp to the 404 camp (memberstypes, objectlinks,
-# expensereports, interventions).
+# id=0 — SPECIMEN PIN. OBSERVATION HISTORY: 500 (2026-11-23,
+# {"No category to search for"}, reported Dolibarr/dolibarr#43307) -> 404
+# (2026-12-03, fix landed) -> 200 with a SPECIMEN object (2026-12-04,
+# develop 17b706cf7c79: fetch of id=0 returns the standard specimen
+# category without touching the DB). Categories joins the specimen camp
+# (thirdparties, members) of the cross-module id=0 tally. The specimen
+# payload is pinned on its stable markers: specimen flag, label, type.
 # Change this assert deliberately, never accidentally.
 GET http://{{hostnport}}/api/index.php/categories/0
-HTTP 404
+HTTP 200
 [Asserts]
-jsonpath "$.error" exists
+jsonpath "$.specimen" == 1
+jsonpath "$.label" == "SPECIMEN"
+jsonpath "$.id" == 0
 
 # Negative: non-numeric id — type-checked as on siblings
 GET http://{{hostnport}}/api/index.php/categories/notanumber
@@ -451,10 +451,15 @@ HTTP 400
 [Asserts]
 jsonpath "$.error.code" == 400
 
-# id=0 on the subresource — FORMER FINDING 1, NOW FIXED UPSTREAM. OBSERVED
-# 2026-11-23 as 500, consistent with /categories/0 (resource-wide falsy-id
-# 500, Dolibarr/dolibarr#43307). OBSERVED 2026-12-03 on updated develop:
-# answers 404 after the fix. Pin updated to 404, matching /categories/0.
+# id=0 on the subresource — OBSERVED 2026-12-04 (develop 17b706cf7c79):
+# 404, while the MAIN fetch /categories/0 answers 200-specimen on the same
+# develop. The two endpoints now hold DIFFERENT id=0 contracts (main:
+# specimen camp; subresource: 404 camp) — arguably the subresource answer
+# is the more sensible one (a specimen category has no linked objects to
+# list). History: 500 (2026-11-23, #43307) -> 404 (2026-12-03) -> still
+# 404 (2026-12-04) while main moved on to 200-specimen. Cross-endpoint
+# id=0 asymmetry noted; candidate for a comment on #43307 if maintainers
+# want one uniform contract.
 # Change this assert deliberately, never accidentally.
 GET http://{{hostnport}}/api/index.php/categories/0/objects?type=customer
 HTTP 404
