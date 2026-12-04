@@ -18,8 +18,9 @@
 # Only GET requests in this file — write endpoints (POST/PUT/DELETE) are
 #   deliberately not exercised, not even as negative tests, to keep the
 #   suite strictly read-only.
-# STATUS OF PINS: FULLY OBSERVED (full green run 2026-12-04, 40/40
-#   requests, hurl on live 25.0.0-beta instance localhost:8080). The
+# STATUS OF PINS: FULLY OBSERVED (full green runs 2026-12-04, 40/40 —
+#   original run pre-fix AND re-run post-#43913 fix on updated develop,
+#   hurl on live 25.0.0-beta instance localhost:8080). The
 #   deliberate-change rule applies: "Change this assert deliberately,
 #   never accidentally."
 # Source-derived EXPECTED pins (differ from siblings where noted):
@@ -37,23 +38,16 @@
 #     whitelist) — see OBSERVED pins in the sqlfilters section.
 #   - GET {id}/payments: no payments -> 200 empty array ([]), not 404.
 #     Payments lookup fetches the donation first (404 if missing).
-# FINDING 1 (OBSERVED 2026-12-04, hurl run + curl probes): GET
-#   /donations/{id} NEVER returns 404 on this build despite the source
-#   throwing RestException(404, 'Donation not found') on !fetch().
-#   Observed: nonexistent (99999999), negative (-1) and huge
-#   (9223372036854775807) ids all answer 200 with a NULL-FILLED object;
-#   id=0 answers 200 with a REAL row (the table's first donation).
-#   Likely cause: Don::fetch()'s miss handling differs from what
-#   api_donations.get() expects (fetch(0) loses the zero id as a falsy
-#   condition; misses otherwise serialize an unfetched object).
-#   Upstream-report candidates: "donations API: GET with nonexistent /
-#   negative / huge id returns 200 null-object instead of 404 'Donation
-#   not found'" and "GET /donations/0 returns the first donation".
-#   Filed upstream: Dolibarr issue #43913 (get() 200-on-unmatched-id)
-#   and issue #43912 (sqlfilters unknown column -> 503).
-#   Note: GET {id}/payments DID honour 404/400 correctly — the defect is
-#   confined to get(). Re-flip by-id 200-null pins to 404 when the fix
-#   lands on develop.
+# FINDING 1 (RESOLVED upstream, Dolibarr issue #43913): during the
+#   original observation run (2026-12-04, pre-fix build) GET
+#   /donations/{id} NEVER returned 404 despite the source throwing
+#   RestException(404, 'Donation not found') on !fetch(): nonexistent,
+#   negative and huge ids answered 200 with a NULL-FILLED object; id=0
+#   answered 200 with a real row. The fix landed on develop the same
+#   day; all by-id pins below were re-flipped to 404 (OBSERVED on the
+#   updated build, 2026-12-04). Keep this note for history and for the
+#   deliberate-change rule — re-verify the 404 pins if the fix ever
+#   regresses. GET {id}/payments honoured 404/400 correctly throughout.
 
 # ---------------------------------------------------------------- MODULE-ENABLED GAUGE (fail fast, readable)
 
@@ -316,35 +310,39 @@ HTTP 200
 [Asserts]
 jsonpath "$.id" == {{donation_id}}
 
-# OBSERVED (2026-12-04, hurl run + curl probe): nonexistent id answers 200
-# with a null-filled object ("id": null, ...) — same as the -1 finding.
-# Don::fetch() miss is not detected and _cleanObjectDatas serializes an
-# unfetched object. Upstream-report candidate: "donations API: GET with
-# nonexistent id returns 200 null-object instead of 404 'Donation not
-# found'" (covers 99999999, -1, likely 0 and huge ids).
+# RE-FLIPPED (2026-12-04, hurl run on updated develop): nonexistent id
+# NOW answers 404 — the upstream fix landed (issue #43913). Was pinned
+# 200-null before the fix.
 # Change this assert deliberately, never accidentally.
 GET http://{{hostnport}}/api/index.php/donations/99999999
-HTTP 200
+HTTP 404
 [Asserts]
-jsonpath "$.id" == null
+jsonpath "$.error" exists
+jsonpath "$.error.code" == 404
 
-# OBSERVED (2026-12-04, hurl run): id=0 answers 200 with a REAL object —
-# the body contained id "1" (the instance's first donation), NOT a
-# null-filled object and NOT an error. Don::fetch(0) apparently loses the
-# zero id as a falsy/no-filter condition and loads an arbitrary first
-# row. Strong upstream-report candidate: "donations API: GET /donations/0
-# returns the first donation instead of 404". Sibling tally for id=0
-# becomes: 200-specimen (thirdparties, members), 400 (invoices,
+# RE-PINNED (2026-12-04, hurl run on updated develop, post-#43913 fix):
+# id=0 answers 200 with a SPECIMEN object ("specimen": 1, ref
+# "SPECIMEN", dummy data) — donations now joins the 200-specimen sibling
+# group (thirdparties, members) instead of 200-first-row. Final id=0
+# tally: 200-specimen (thirdparties, members, donations), 400 (invoices,
 # workstations), 404 (interventions, memberstypes, objectlinks,
-# expensereports), 200-first-row (donations).
-# NOTE: assert below is intentionally loose (id exists, not == 0): the
-# row identity depends on table contents. On an empty table expect the
-# 200-null variant instead (consistent with other mismatched ids).
+# expensereports).
 # Change this assert deliberately, never accidentally.
 GET http://{{hostnport}}/api/index.php/donations/0
 HTTP 200
 [Asserts]
-jsonpath "$.id" exists
+# Specimen markers from the Don::initAsSpecimen() dummy data — constant
+# across instances (not real content, so PII rule is not violated).
+jsonpath "$.specimen" == 1
+jsonpath "$.id" == 0
+jsonpath "$.ref" == "SPECIMEN"
+jsonpath "$.status" == 1
+jsonpath "$.lastname" == "Doe"
+jsonpath "$.firstname" == "John"
+jsonpath "$.societe" == "The Company"
+jsonpath "$.amount" == 100.9
+jsonpath "$.socid" == "1"
+jsonpath "$.email" == "email@email.com"
 
 # EXPECTED (source read 2026-12-04, unverified): non-numeric id answers
 # 400 'invalid value specified for `id`' — a Restler type-check on the
@@ -356,30 +354,25 @@ HTTP 400
 jsonpath "$.error" exists
 jsonpath "$.error.code" == 400
 
-# OBSERVED (2026-12-04, curl probe by user): /donations/-1 answers 200
-# with a null-filled object ("id": null, ...) — deviating from my
-# EXPECTED 404 and matching the Swagger example response. Likely cause:
-# Don::fetch(-1) returns >0/does not fail cleanly and _cleanObjectDatas
-# serializes an unfetched object. Upstream-report candidate: "donations
-# API: GET /donations/{negative id} returns 200 null-object instead of
-# 404". Sibling contrast: workstations 404. Update id-tally: -1 ->
-# 404 (workstations), 200-null (donations).
+# RE-FLIPPED (2026-12-04, hurl run on updated develop): negative id NOW
+# answers 404 — upstream fix landed (issue #43913). Was pinned 200-null
+# before the fix (matching the old Swagger example).
 # Change this assert deliberately, never accidentally.
 GET http://{{hostnport}}/api/index.php/donations/-1
-HTTP 200
+HTTP 404
 [Asserts]
-jsonpath "$.id" == null
+jsonpath "$.error" exists
+jsonpath "$.error.code" == 404
 
-# OBSERVED (2026-12-04, hurl run): enormous id at the int64 boundary
-# answers 200 with a null-filled object ("id": null, ...) — same
-# fetch-miss-not-detected pattern as 99999999 and -1. The single
-# upstream candidate on get() now covers: nonexistent, 0, negative and
-# huge ids (id=0 additionally returns a real first row — see its pin).
+# RE-FLIPPED (2026-12-04, hurl run on updated develop): enormous id NOW
+# answers 404 — upstream fix landed (issue #43913). Was pinned 200-null
+# before the fix.
 # Change this assert deliberately, never accidentally.
 GET http://{{hostnport}}/api/index.php/donations/9223372036854775807
-HTTP 200
+HTTP 404
 [Asserts]
-jsonpath "$.id" == null
+jsonpath "$.error" exists
+jsonpath "$.error.code" == 404
 
 # ---------------------------------------------------------------- Subresource: GET {id}/payments
 
