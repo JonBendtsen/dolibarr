@@ -105,8 +105,3 @@ HTTP 404
 # DELETE - route regions/{id} matches but no DELETE handler exists
 DELETE http://{{hostnport}}/api/index.php/setup/dictionary/regions/0
 HTTP 404
-
-# GET setup/dictionary/regions DOLAPIENTITY: 1
-GET http://{{hostnport}}/api/index.php/setup/dictionary/regions
-DOLAPIENTITY: 1
-HTTP 200

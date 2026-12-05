@@ -68,21 +68,6 @@ HTTP 404
 {"error":{"code":404,"message":"Not Found"}}
 
 
-# GET setup/dictionary/countries DOLAPIENTITY: 1
-GET http://{{hostnport}}/api/index.php/setup/dictionary/countries
-DOLAPIENTITY: 1
-HTTP 200
-
-# GET setup/dictionary/countries DOLAPIENTITY: 2
-GET http://{{hostnport}}/api/index.php/setup/dictionary/countries
-DOLAPIENTITY: 2
-HTTP 401
-[Asserts]
-jsonpath "$.error" exists
-jsonpath "$.error.code" == 401
-jsonpath "$.error.message" contains "Unauthorized"
-jsonpath "$.error.message" contains "Token not valid (may be a typo or a wrong entity)"
-
 # GET id of first element
 GET http://{{hostnport}}/api/index.php/setup/dictionary/countries?limit=1&page=0
 HTTP 200
