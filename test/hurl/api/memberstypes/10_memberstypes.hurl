@@ -204,13 +204,15 @@ HTTP 404
 [Asserts]
 jsonpath "$.error" exists
 
-# Negative: id=0 — VERIFY: thirdparties returns a specimen (200), invoices 400.
-# Docs for this route only list 404; adjust to the observed code and note the
-# inconsistency — cross-module id=0 behavior differs and deserves an upstream ticket.
+# Behavior pinned as observed on 25.0.0-beta: GET /members/types/0 returns 200
+# with a specimen object (specimen=1, id=0) — the specimen convention now
+# confirmed on memberstypes too, matching thirdparties and members.
+# Change this assert deliberately, never accidentally.
 GET http://{{hostnport}}/api/index.php/members/types/0
-HTTP 404
+HTTP 200
 [Asserts]
-jsonpath "$.error" exists
+jsonpath "$.specimen" == 1
+jsonpath "$.id" == 0
 
 # Negative: non-numeric id — VERIFY: docs list nothing; thirdparties answers 400 here.
 GET http://{{hostnport}}/api/index.php/members/types/notanumber
@@ -269,11 +271,13 @@ HTTP 404
 [Asserts]
 jsonpath "$.error" exists
 
-# Negative: id=0 — same VERIFY note as above
+# Behavior pinned as observed on 25.0.0-beta: the legacy route also serves a
+# specimen for id=0 (verify via GET /memberstypes/0 — same body as the new route).
 GET http://{{hostnport}}/api/index.php/memberstypes/0
-HTTP 404
+HTTP 200
 [Asserts]
-jsonpath "$.error" exists
+jsonpath "$.specimen" == 1
+jsonpath "$.id" == 0
 
 # Negative: non-numeric id — same VERIFY note
 GET http://{{hostnport}}/api/index.php/memberstypes/notanumber
