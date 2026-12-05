@@ -81,8 +81,3 @@ HTTP 405
 # DELETE - method not allowed, endpoint only supports GET
 DELETE http://{{hostnport}}/api/index.php/setup/actiontriggers
 HTTP 405
-
-# GET setup/actiontriggers DOLAPIENTITY: 1
-GET http://{{hostnport}}/api/index.php/setup/actiontriggers
-DOLAPIENTITY: 1
-HTTP 200

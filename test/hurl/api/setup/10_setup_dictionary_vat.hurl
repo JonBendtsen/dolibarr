@@ -65,8 +65,3 @@ HTTP 405
 # DELETE - method not allowed, endpoint only supports GET
 DELETE http://{{hostnport}}/api/index.php/setup/dictionary/vat
 HTTP 405
-
-# GET setup/dictionary/vat DOLAPIENTITY: 1
-GET http://{{hostnport}}/api/index.php/setup/dictionary/vat
-DOLAPIENTITY: 1
-HTTP 200

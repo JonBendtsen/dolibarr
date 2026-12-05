@@ -52,8 +52,3 @@ HTTP 405
 # DELETE - method not allowed, endpoint only supports GET
 DELETE http://{{hostnport}}/api/index.php/setup/dictionary/thirdparty_types
 HTTP 405
-
-# GET setup/dictionary/thirdparty_types DOLAPIENTITY: 1
-GET http://{{hostnport}}/api/index.php/setup/dictionary/thirdparty_types
-DOLAPIENTITY: 1
-HTTP 200

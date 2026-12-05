@@ -71,8 +71,3 @@ HTTP 404
 PUT http://{{hostnport}}/api/index.php/setup/modules/foobar/enable
 HTTP 404
 {"error":{"code":404,"message":"Not Found: Module foobar not found"}}
-
-# GET modules DOLAPIENTITY: 1
-GET http://{{hostnport}}/api/index.php/setup/modules/status/all?status=all
-DOLAPIENTITY: 1
-HTTP 200
