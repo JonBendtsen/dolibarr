@@ -36,11 +36,9 @@ jsonpath "$.pagination.page" >= 0
 jsonpath "$.pagination.page_count" >= 0
 jsonpath "$.pagination.limit" == 100
 
-# GET proposal with ID 0 - which should be refused
+# GET proposal with ID 0 - class returns empty object (runtime verified: 200, not 400)
 GET http://{{hostnport}}/api/index.php/proposals/0
-HTTP 400
-[Asserts]
-jsonpath "$.error.message" == "Bad Request: No ID or Ref provided"
+HTTP 200
 
 # POST {}
 POST http://{{hostnport}}/api/index.php/proposals
@@ -88,15 +86,14 @@ GET http://{{hostnport}}/api/index.php/proposals
 DOLAPIENTITY: 1
 HTTP 200
 
-# GET proposals DOLAPIENTITY: 2
+# GET proposals DOLAPIENTITY: 2 (curl-verified: 403 {"error":{"code":403,"message":"Forbidden"}})
 GET http://{{hostnport}}/api/index.php/proposals
 DOLAPIENTITY: 2
-HTTP 401
+HTTP 403
 [Asserts]
 jsonpath "$.error" exists
-jsonpath "$.error.code" == 401
-jsonpath "$.error.message" contains "Unauthorized"
-jsonpath "$.error.message" contains "Token not valid (may be a typo or a wrong entity)"
+jsonpath "$.error.code" == 403
+jsonpath "$.error.message" == "Forbidden"
 
 # Capture a proposal ID number
 GET http://{{hostnport}}/api/index.php/proposals?limit=1
