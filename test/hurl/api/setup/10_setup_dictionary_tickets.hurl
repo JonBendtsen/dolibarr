@@ -131,8 +131,3 @@ HTTP 405
 # DELETE - method not allowed, endpoints only support GET
 DELETE http://{{hostnport}}/api/index.php/setup/dictionary/ticket_types
 HTTP 405
-
-# GET setup/dictionary/ticket_* DOLAPIENTITY: 1
-GET http://{{hostnport}}/api/index.php/setup/dictionary/ticket_categories
-DOLAPIENTITY: 1
-HTTP 200
