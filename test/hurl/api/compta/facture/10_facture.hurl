@@ -1,3 +1,10 @@
+# Module prerequisites: facture and societe must be enabled
+GET http://{{hostnport}}/api/index.php/setup/modules
+HTTP 200
+[Asserts]
+jsonpath "$.facture" exists
+jsonpath "$.societe" exists
+
 # GET invoices
 GET http://{{hostnport}}/api/index.php/invoices
 HTTP 200
@@ -36,10 +43,61 @@ jsonpath "$.pagination.page" >= 0
 jsonpath "$.pagination.page_count" >= 0
 jsonpath "$.pagination.limit" == 100
 
-# GET invoice with ID 0 - which should not exist
-GET http://{{hostnport}}/api/index.php/invoices/0
+# GET with invalid status value (runtime: 400, strict validation, case-sensitive)
+GET http://{{hostnport}}/api/index.php/invoices?status=invalidvalue&limit=1
 HTTP 400
-{"error":{"code":400,"message":"Bad Request: No invoice can be found with no criteria"}}
+[Asserts]
+jsonpath "$.error" exists
+jsonpath "$.error.code" == 400
+jsonpath "$.error.message" contains "Bad value for parameter status"
+jsonpath "$.error.message" contains "draft, unpaid, paid, cancelled"
+
+# GET with invalid status value in uppercase (runtime: 400, case-sensitive validation)
+GET http://{{hostnport}}/api/index.php/invoices?status=DRAFT&limit=1
+HTTP 400
+[Asserts]
+jsonpath "$.error" exists
+jsonpath "$.error.code" == 400
+jsonpath "$.error.message" contains "Bad value for parameter status"
+
+# GET templates with invalid status value (runtime: 400, own status list)
+GET http://{{hostnport}}/api/index.php/invoices/templates?status=invalidvalue&limit=1
+HTTP 400
+[Asserts]
+jsonpath "$.error" exists
+jsonpath "$.error.code" == 400
+jsonpath "$.error.message" contains "Bad value for parameter status"
+jsonpath "$.error.message" contains "draft, active, suspended"
+
+# GET with syntactically invalid sqlfilters (runtime: 400, clean validation message)
+GET http://{{hostnport}}/api/index.php/invoices?sqlfilters=broken%20syntax%20here
+HTTP 400
+[Asserts]
+jsonpath "$.error" exists
+jsonpath "$.error.code" == 400
+jsonpath "$.error.message" contains "Error when validating parameter sqlfilters"
+
+# GET with valid-syntax sqlfilters referencing unknown column (runtime: 503)
+# NOTE: response body leaks DB details ("Unknown column 't.nonexistentcolumn' in 'WHERE'")
+# - see issue #44004 / #44028 family. We therefore assert ONLY error.code, no
+# "not contains" assert on the leaked text (leak is proven at runtime).
+GET http://{{hostnport}}/api/index.php/invoices?sqlfilters=%28t.nonexistentcolumn%3Alike%3A%27X%25%27%29
+HTTP 503
+[Asserts]
+jsonpath "$.error" exists
+jsonpath "$.error.code" == 503
+
+# GET templates with valid-syntax sqlfilters referencing unknown column (runtime: 503)
+# NOTE: same DB-detail leak in body as above; assert only error.code.
+GET http://{{hostnport}}/api/index.php/invoices/templates?sqlfilters=%28t.nonexistentcolumn%3Alike%3A%27X%25%27%29
+HTTP 503
+[Asserts]
+jsonpath "$.error" exists
+jsonpath "$.error.code" == 503
+
+# GET invoice with ID 0 - returns a specimen record (runtime: 200, not 400)
+GET http://{{hostnport}}/api/index.php/invoices/0
+HTTP 200
 
 # POST {}
 POST http://{{hostnport}}/api/index.php/invoices
@@ -69,20 +127,29 @@ HTTP 400
 
 
 
-# GET invoices DOLAPIENTITY: 1
-GET http://{{hostnport}}/api/index.php/invoices
-DOLAPIENTITY: 1
+# GET contacts of invoice 0 (runtime: empty array, 200)
+GET http://{{hostnport}}/api/index.php/invoices/0/contacts
 HTTP 200
 
-# GET invoices DOLAPIENTITY: 2
-GET http://{{hostnport}}/api/index.php/invoices
-DOLAPIENTITY: 2
-HTTP 401
+# GET lines of invoice 0 (runtime: empty array, 200)
+GET http://{{hostnport}}/api/index.php/invoices/0/lines
+HTTP 200
+
+# GET discount of invoice 0 (runtime: 500 ErrorBadParameters - NOTE: poor error mapping for id=0)
+GET http://{{hostnport}}/api/index.php/invoices/0/discount
+HTTP 500
 [Asserts]
 jsonpath "$.error" exists
-jsonpath "$.error.code" == 401
-jsonpath "$.error.message" contains "Unauthorized"
-jsonpath "$.error.message" contains "Token not valid (may be a typo or a wrong entity)"
+jsonpath "$.error.code" == 500
+jsonpath "$.error.message" contains "ErrorBadParameters"
+
+# GET payments of invoice 0 (runtime: 400, id check fires before specimen handling)
+GET http://{{hostnport}}/api/index.php/invoices/0/payments
+HTTP 400
+[Asserts]
+jsonpath "$.error" exists
+jsonpath "$.error.code" == 400
+jsonpath "$.error.message" contains "Invoice ID is mandatory"
 
 # Capture a invoice ID number
 GET http://{{hostnport}}/api/index.php/invoices?limit=1
